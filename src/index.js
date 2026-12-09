@@ -39,7 +39,7 @@ function run() {
         core.info(`Commit subject: "${result.subject}"`);
         core.info(`Release commit detected: ${flag}`);
 
-        core.setOutput("is-release-commit", flag);
+        core.setOutput("release-detected", flag);
         core.setOutput("skip", flag);
     } catch (error) {
         core.setFailed(error.message);

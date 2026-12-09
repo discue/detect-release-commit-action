@@ -16,10 +16,10 @@ inputs:
     default: ""
 
 outputs:
-  is-release-commit:
+  release-detected:
     description: "Whether the current commit is a release-please release commit ('true' or 'false')"
   skip:
-    description: "Alias of is-release-commit ('true' or 'false') for conditional workflow steps and jobs"
+    description: "Alias of release-detected ('true' or 'false') for conditional workflow steps and jobs"
 
 runs:
   using: "node24"

@@ -12,7 +12,7 @@ The action inspects the commit message in the following order:
 
 It extracts the commit subject (first line) and tests it against the configured `pattern` (default: `^chore(\([^)]+\))?: release\s`).
 
-Both `is-release-commit` and `skip` outputs are set to `"true"` or `"false"`.
+Both `release-detected` and `skip` outputs are set to `"true"` or `"false"`.
 
 ## Inputs
 
@@ -25,8 +25,8 @@ Both `is-release-commit` and `skip` outputs are set to `"true"` or `"false"`.
 
 | Output | Description |
 | --- | --- |
-| `is-release-commit` | `"true"` if the commit matches the release pattern, otherwise `"false"` |
-| `skip` | Alias of `is-release-commit` (`"true"` or `"false"`) |
+| `release-detected` | `"true"` if the commit matches the release pattern, otherwise `"false"` |
+| `skip` | Alias of `release-detected` (`"true"` or `"false"`) |
 
 ## Usage
 
