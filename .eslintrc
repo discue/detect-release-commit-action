@@ -1,11 +1,12 @@
 {
     "env": {
         "node": true,
-        "es6": true
+        "es2021": true
     },
     "extends": "eslint:recommended",
+    "ignorePatterns": ["dist/", "node_modules/"],
     "parserOptions": {
-        "ecmaVersion": 2018
+        "ecmaVersion": 2021
     },
     "rules": {
         "array-bracket-spacing": [ "error", "never" ],

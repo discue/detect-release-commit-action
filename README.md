@@ -1,83 +1,95 @@
-# Block Merge Commits Action
+# Detect Release Commit Action
 
-[![CI](https://github.com/Morishiri/block-merge-commits-action/workflows/CI/badge.svg)](https://github.com/Morishiri/block-merge-commits-action/actions?query=workflow%3ACI)
-
-A Github Action to prevent merging pull requests containing merge commits.
+A lightweight Node 24 GitHub Action that detects `release-please` release commits (such as `chore(main): release 1.2.3` or `chore: release 1.2.3`) and outputs whether workflow execution should be skipped.
 
 ## How it works
 
-If any commit in the pull request is a merge commit, the check status will be set to `error`.
+The action inspects the commit message in the following order:
 
->⚠️ GitHub's API only returns the first 250 commits of a PR so if you're working on a really large PR your merge commits might not be detected.
+1. Explicit `commit-message` input (if provided)
+2. `head_commit.message` from the GitHub event payload (available on `push` events without needing `actions/checkout`)
+3. `git log -1 --pretty=%B` from the checked-out repository (used on `pull_request`, `workflow_dispatch`, etc. when `actions/checkout` has run)
+
+It extracts the commit subject (first line) and tests it against the configured `pattern` (default: `^chore(\([^)]+\))?: release\s`).
+
+Both `is-release-commit` and `skip` outputs are set to `"true"` or `"false"`.
+
+## Inputs
+
+| Input | Description | Required | Default |
+| --- | --- | --- | --- |
+| `pattern` | Regular expression matched against the commit subject line | No | `^chore(\([^)]+\))?: release\s` |
+| `commit-message` | Explicit commit message to evaluate instead of reading from payload/git | No | `""` |
+
+## Outputs
+
+| Output | Description |
+| --- | --- |
+| `is-release-commit` | `"true"` if the commit matches the release pattern, otherwise `"false"` |
+| `skip` | Alias of `is-release-commit` (`"true"` or `"false"`) |
 
 ## Usage
 
-```yaml
-on: pull_request
+### Skip remaining steps in a single job
 
-name: Pull Requests
+On `push` events, `actions/checkout` is not even required before running the check:
+
+```yaml
+on:
+  push:
+    branches:
+      - main
 
 jobs:
-  message-check:
-    name: Block Merge Commits
-
+  deploy:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Block Merge Commits
-        uses: Morishiri/block-merge-commits-action@v2
-        with:
-          repo-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Detect release commit
+        id: release-check
+        uses: discue/skip-if-release-commit-action@v1
+
+      - name: Checkout
+        if: steps.release-check.outputs.skip != 'true'
+        uses: actions/checkout@v4
+
+      - name: Build and deploy
+        if: steps.release-check.outputs.skip != 'true'
+        run: npm ci && npm run deploy
 ```
 
-You'll also need to add a [required status check](https://help.github.com/en/articles/enabling-required-status-checks) rule for your action to block merging if it detects merge commits.
+### Skip downstream jobs in a workflow
 
-### Control Permissions
-
-If your repository is using [control permissions](https://github.blog/changelog/2021-04-20-github-actions-control-permissions-for-github_token/) you'll need to set `pull-request: read` on either the workflow or the job.
-
-#### Workflow Config
+Use a lightweight check job to gate expensive downstream jobs:
 
 ```yaml
-on: pull_request
-
-name: Pull Request
-
-permissions:
-  pull-requests: read
+on:
+  push:
+    branches:
+      - main
 
 jobs:
-  message-check:
-    name: Block Merge Commits
-
+  check:
     runs-on: ubuntu-latest
-
+    outputs:
+      skip: ${{ steps.release-check.outputs.skip }}
     steps:
-      - name: Block Merge Commits
-        uses: Morishiri/block-merge-commits-action@v2
-        with:
-          repo-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Detect release commit
+        id: release-check
+        uses: discue/skip-if-release-commit-action@v1
+
+  test:
+    needs: check
+    if: needs.check.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm test
 ```
 
-#### Job Config
+## Development
 
-```yaml
-on: pull_request
-
-name: Pull Request
-
-jobs:
-  message-check:
-    name: Block Merge Commits
-
-    runs-on: ubuntu-latest
-
-    permissions:
-      pull-requests: read
-
-    steps:
-      - name: Block Merge Commits
-        uses: Morishiri/block-merge-commits-action@v2
-        with:
-          repo-token: ${{ secrets.GITHUB_TOKEN }}
+```bash
+npm install
+npm run build   # bundles src/index.js into dist/index.js
+npm run check   # runs eslint and node --test
 ```

@@ -1,15 +1,26 @@
-name: "Block Merge Commits"
-description: "Prevent merging pull requests that contain merge commits"
-author: "Morishiri"
+name: "Detect Release Commit"
+description: "Detect release-please release commits and output whether workflow execution should be skipped"
+author: "discue"
 branding:
-  icon: "alert-circle"
-  color: "Red"
+  icon: "skip-forward"
+  color: "gray-dark"
 
 inputs:
-  repo-token:
-    description: "Token for the repo. Can be passed in using {{ secrets.GITHUB_TOKEN }}"
-    required: true
+  pattern:
+    description: "Regular expression matched against the commit subject line to detect a release commit"
+    required: false
+    default: "^chore(\\([^)]+\\))?: release\\s"
+  commit-message:
+    description: "Optional explicit commit message to evaluate instead of reading from the event payload or git"
+    required: false
+    default: ""
+
+outputs:
+  is-release-commit:
+    description: "Whether the current commit is a release-please release commit ('true' or 'false')"
+  skip:
+    description: "Alias of is-release-commit ('true' or 'false') for conditional workflow steps and jobs"
 
 runs:
-  using: "docker"
-  image: "Dockerfile"
+  using: "node24"
+  main: "dist/index.js"

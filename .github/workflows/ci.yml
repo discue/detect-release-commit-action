@@ -10,19 +10,20 @@ jobs:
   build:
     runs-on: ubuntu-latest
 
-    strategy:
-      matrix:
-        node: [12, 14, 16]
-
     steps:
       - name: Checkout repo
-        uses: actions/checkout@v2.3.4
+        uses: actions/checkout@v4
 
       - name: Install node
-        uses: actions/setup-node@v2.4.0
+        uses: actions/setup-node@v4
         with:
-          node-version: ${{ matrix.node }}
+          node-version: 24
 
       - run: npm ci
 
-      - run: npm test
+      - run: npm run check
+
+      - name: Verify dist bundle is up to date
+        run: |
+          npm run build
+          git diff --exit-code dist/index.js
