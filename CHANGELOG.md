@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0](https://github.com/discue/detect-release-commit-action/compare/v1.0.0...v1.1.0) (2026-12-09)
+
+
+### Features
+
+* update output names ([4d682ec](https://github.com/discue/detect-release-commit-action/commit/4d682eca692e59bbaec9db8b02b4f44d6d38f3d4))
+
 ## 1.0.0 (2026-12-09)
 
 
