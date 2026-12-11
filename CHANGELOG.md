@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.0](https://github.com/discue/detect-release-commit-action/compare/v1.1.0...v1.2.0) (2026-12-11)
+
+
+### Features
+
+* detect release commits in merge commits ([1aa97ae](https://github.com/discue/detect-release-commit-action/commit/1aa97ae1b768e3f94eb0d7fb5f85390ded9cd912))
+
 ## [1.1.0](https://github.com/discue/detect-release-commit-action/compare/v1.0.0...v1.1.0) (2026-12-09)
 
 
