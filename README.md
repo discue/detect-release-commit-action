@@ -12,6 +12,11 @@ The action inspects the commit message in the following order:
 
 It extracts the commit subject (first line) and tests it against the configured `pattern` (default: `^chore(\([^)]+\))?: release\s`).
 
+If the commit is a merge commit (`Merge pull request #<n> ...` or `Merge branch ...`) and its subject does not match directly (unless `commit-message` was explicitly provided), the action also checks:
+
+- The pushed `commits` list in the GitHub `push` event payload (matching if any commit in the merge matches `pattern`)
+- The remaining non-empty lines of the merge commit message body (for example, the PR title line included by GitHub merge commits, or when using the local git fallback)
+
 Both `release-detected` and `skip` outputs are set to `"true"` or `"false"`.
 
 ## Inputs
