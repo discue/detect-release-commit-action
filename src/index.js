@@ -1,7 +1,7 @@
 const fs = require("node:fs");
 const core = require("@actions/core");
 
-const { isReleaseCommit, resolveCommitMessage } = require("./detector");
+const { detectReleaseCommit } = require("./detector");
 
 /**
  * Load the GitHub Actions event payload from GITHUB_EVENT_PATH if available.
@@ -27,16 +27,19 @@ function run() {
         const inputMessage = core.getInput("commit-message");
         const eventPayload = loadEventPayload();
 
-        const { message, source } = resolveCommitMessage({
+        const result = detectReleaseCommit({
             inputMessage,
             eventPayload,
+            pattern,
         });
 
-        const result = isReleaseCommit(message, pattern);
         const flag = String(result.isReleaseCommit);
 
-        core.info(`Commit source: ${source}`);
+        core.info(`Commit source: ${result.source}`);
         core.info(`Commit subject: "${result.subject}"`);
+        if (result.isReleaseCommit && result.matchedSubject && result.matchedSubject !== result.subject) {
+            core.info(`Matched release commit subject: "${result.matchedSubject}"`);
+        }
         core.info(`Release commit detected: ${flag}`);
 
         core.setOutput("release-detected", flag);

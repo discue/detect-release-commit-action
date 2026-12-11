@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 
 const {
     DEFAULT_PATTERN,
+    detectReleaseCommit,
     extractSubject,
     isReleaseCommit,
     resolveCommitMessage,
@@ -117,5 +118,124 @@ describe("resolveCommitMessage", () => {
             }),
             /Unable to resolve commit message/
         );
+    });
+});
+
+describe("detectReleaseCommit", () => {
+    it("detects a direct release commit in head_commit", () => {
+        const res = detectReleaseCommit({
+            eventPayload: {
+                head_commit: { message: "chore(main): release seatling 0.14.1" },
+                commits: [{ message: "chore(main): release seatling 0.14.1" }],
+            },
+        });
+
+        assert.deepEqual(res, {
+            isReleaseCommit: true,
+            subject: "chore(main): release seatling 0.14.1",
+            matchedSubject: "chore(main): release seatling 0.14.1",
+            source: "event_payload",
+        });
+    });
+
+    it("detects a release commit inside eventPayload.commits for a PR merge commit", () => {
+        const res = detectReleaseCommit({
+            eventPayload: {
+                head_commit: {
+                    message: "Merge pull request #184 from seatling/release-please--branches--main--components--seatling\n\nchore(main): release seatling 0.14.1",
+                },
+                commits: [
+                    { message: "chore(main): release seatling 0.14.1" },
+                    { message: "Merge pull request #184 from seatling/release-please--branches--main--components--seatling\n\nchore(main): release seatling 0.14.1" },
+                ],
+            },
+        });
+
+        assert.deepEqual(res, {
+            isReleaseCommit: true,
+            subject: "Merge pull request #184 from seatling/release-please--branches--main--components--seatling",
+            matchedSubject: "chore(main): release seatling 0.14.1",
+            source: "event_payload",
+        });
+    });
+
+    it("detects a release commit in a multi-commit release PR merge", () => {
+        const res = detectReleaseCommit({
+            eventPayload: {
+                head_commit: {
+                    message: "Merge pull request #34 from seatling/release-please--branches--main--components--seatling-sdks",
+                },
+                commits: [
+                    { message: "chore: release 2.0.0" },
+                    { message: "chore(license): automate BSL Change Date (+4 years) [skip ci]" },
+                    { message: "Merge pull request #34 from seatling/release-please--branches--main--components--seatling-sdks" },
+                ],
+            },
+        });
+
+        assert.deepEqual(res, {
+            isReleaseCommit: true,
+            subject: "Merge pull request #34 from seatling/release-please--branches--main--components--seatling-sdks",
+            matchedSubject: "chore: release 2.0.0",
+            source: "event_payload",
+        });
+    });
+
+    it("falls back to merge commit body when eventPayload.commits is absent", () => {
+        const res = detectReleaseCommit({
+            eventPayload: {
+                head_commit: {
+                    message: "Merge pull request #184 from seatling/release-please--branches--main--components--seatling\n\nchore(main): release seatling 0.14.1",
+                },
+            },
+        });
+
+        assert.equal(res.isReleaseCommit, true);
+        assert.equal(res.matchedSubject, "chore(main): release seatling 0.14.1");
+    });
+
+    it("returns false for a non-release PR merge commit", () => {
+        const res = detectReleaseCommit({
+            eventPayload: {
+                head_commit: {
+                    message: "Merge pull request #185 from seatling/feat-ui\n\nfeat: improve layout",
+                },
+                commits: [
+                    { message: "feat: improve layout" },
+                    { message: "fix: typo" },
+                    { message: "Merge pull request #185 from seatling/feat-ui\n\nfeat: improve layout" },
+                ],
+            },
+        });
+
+        assert.deepEqual(res, {
+            isReleaseCommit: false,
+            subject: "Merge pull request #185 from seatling/feat-ui",
+            matchedSubject: "",
+            source: "event_payload",
+        });
+    });
+
+    it("supports git fallback for merge commits", () => {
+        const res = detectReleaseCommit({
+            eventPayload: null,
+            getGitCommitMessage: () => "Merge pull request #184 from org/release\n\nchore(main): release 1.0.0",
+        });
+
+        assert.deepEqual(res, {
+            isReleaseCommit: true,
+            subject: "Merge pull request #184 from org/release",
+            matchedSubject: "chore(main): release 1.0.0",
+            source: "git",
+        });
+    });
+
+    it("evaluates only the subject when explicit inputMessage is provided", () => {
+        const res = detectReleaseCommit({
+            inputMessage: "Merge pull request #184 from org/release\n\nchore(main): release 1.0.0",
+        });
+
+        assert.equal(res.isReleaseCommit, false);
+        assert.equal(res.source, "input");
     });
 });

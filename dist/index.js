@@ -19791,6 +19791,7 @@ var require_detector = __commonJS({
   "src/detector.js"(exports2, module2) {
     var { execFileSync } = require("node:child_process");
     var DEFAULT_PATTERN = "^chore(\\([^)]+\\))?: release\\s";
+    var MERGE_SUBJECT_PATTERN = /^Merge (pull request #\d+|branch\b)/i;
     function extractSubject(commitMessage) {
       if (typeof commitMessage !== "string") {
         return "";
@@ -19798,7 +19799,16 @@ var require_detector = __commonJS({
       const lines = commitMessage.trim().split(/\r?\n/);
       return lines[0] ? lines[0].trim() : "";
     }
-    function isReleaseCommit2(commitMessage, pattern = DEFAULT_PATTERN) {
+    function extractMessageLines(commitMessage) {
+      if (typeof commitMessage !== "string") {
+        return [];
+      }
+      return commitMessage.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+    }
+    function isMergeCommitSubject(subject) {
+      return typeof subject === "string" && MERGE_SUBJECT_PATTERN.test(subject.trim());
+    }
+    function isReleaseCommit(commitMessage, pattern = DEFAULT_PATTERN) {
       const activePattern = pattern || DEFAULT_PATTERN;
       let regex;
       try {
@@ -19818,7 +19828,7 @@ var require_detector = __commonJS({
         stdio: ["ignore", "pipe", "pipe"]
       }).trim();
     }
-    function resolveCommitMessage2({
+    function resolveCommitMessage({
       inputMessage = "",
       eventPayload = null,
       getGitCommitMessage = readHeadCommitFromGit
@@ -19844,12 +19854,70 @@ var require_detector = __commonJS({
         "Unable to resolve commit message: no commit-message input, head_commit in event payload, or git commit found."
       );
     }
+    function detectReleaseCommit2({
+      inputMessage = "",
+      eventPayload = null,
+      pattern = DEFAULT_PATTERN,
+      getGitCommitMessage = readHeadCommitFromGit
+    } = {}) {
+      const { message, source } = resolveCommitMessage({
+        inputMessage,
+        eventPayload,
+        getGitCommitMessage
+      });
+      const headResult = isReleaseCommit(message, pattern);
+      if (headResult.isReleaseCommit) {
+        return {
+          isReleaseCommit: true,
+          subject: headResult.subject,
+          matchedSubject: headResult.subject,
+          source
+        };
+      }
+      if (source !== "input" && isMergeCommitSubject(headResult.subject)) {
+        if (source === "event_payload" && Array.isArray(eventPayload?.commits)) {
+          for (const commit of eventPayload.commits) {
+            const commitResult = isReleaseCommit(commit?.message, pattern);
+            if (commitResult.isReleaseCommit) {
+              return {
+                isReleaseCommit: true,
+                subject: headResult.subject,
+                matchedSubject: commitResult.subject,
+                source
+              };
+            }
+          }
+        }
+        const bodyLines = extractMessageLines(message).slice(1);
+        for (const line of bodyLines) {
+          const lineResult = isReleaseCommit(line, pattern);
+          if (lineResult.isReleaseCommit) {
+            return {
+              isReleaseCommit: true,
+              subject: headResult.subject,
+              matchedSubject: lineResult.subject,
+              source
+            };
+          }
+        }
+      }
+      return {
+        isReleaseCommit: false,
+        subject: headResult.subject,
+        matchedSubject: "",
+        source
+      };
+    }
     module2.exports = {
       DEFAULT_PATTERN,
+      MERGE_SUBJECT_PATTERN,
+      detectReleaseCommit: detectReleaseCommit2,
+      extractMessageLines,
       extractSubject,
-      isReleaseCommit: isReleaseCommit2,
+      isMergeCommitSubject,
+      isReleaseCommit,
       readHeadCommitFromGit,
-      resolveCommitMessage: resolveCommitMessage2
+      resolveCommitMessage
     };
   }
 });
@@ -19857,7 +19925,7 @@ var require_detector = __commonJS({
 // src/index.js
 var fs = require("node:fs");
 var core = require_core();
-var { isReleaseCommit, resolveCommitMessage } = require_detector();
+var { detectReleaseCommit } = require_detector();
 function loadEventPayload() {
   const eventPath = process.env.GITHUB_EVENT_PATH;
   if (!eventPath || !fs.existsSync(eventPath)) {
@@ -19871,14 +19939,17 @@ function run() {
     const pattern = core.getInput("pattern");
     const inputMessage = core.getInput("commit-message");
     const eventPayload = loadEventPayload();
-    const { message, source } = resolveCommitMessage({
+    const result = detectReleaseCommit({
       inputMessage,
-      eventPayload
+      eventPayload,
+      pattern
     });
-    const result = isReleaseCommit(message, pattern);
     const flag = String(result.isReleaseCommit);
-    core.info(`Commit source: ${source}`);
+    core.info(`Commit source: ${result.source}`);
     core.info(`Commit subject: "${result.subject}"`);
+    if (result.isReleaseCommit && result.matchedSubject && result.matchedSubject !== result.subject) {
+      core.info(`Matched release commit subject: "${result.matchedSubject}"`);
+    }
     core.info(`Release commit detected: ${flag}`);
     core.setOutput("release-detected", flag);
     core.setOutput("skip", flag);
